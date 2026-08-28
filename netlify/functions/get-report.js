@@ -3,17 +3,33 @@
 // Falls back to { found: false } when nothing has been uploaded yet, in
 // which case the dashboard just keeps showing the default dataset baked
 // into index.html.
-//
-// This is a standard (Lambda-compatible) Netlify Function, not an Edge
-// Function -- @netlify/blobs needs npm dependency resolution, and npm
-// support in Edge Functions is still experimental and failed to bundle
-// (see https://ntl.fyi/edge-functions-npm). Regular Functions fully
-// support npm packages via package.json, so this is the reliable path.
 import { getStore } from "@netlify/blobs";
+
+function envDiagnostics() {
+  const t = process.env.BLOBS_TOKEN || "";
+  const s = process.env.BLOBS_SITE_ID || process.env.SITE_ID || "";
+  return {
+    hasBlobsToken: Boolean(process.env.BLOBS_TOKEN),
+    blobsTokenLength: t.length,
+    hasSiteId: Boolean(s),
+    siteIdSource: process.env.BLOBS_SITE_ID ? "BLOBS_SITE_ID" : (process.env.SITE_ID ? "SITE_ID" : "none"),
+    siteIdLength: s.length,
+  };
+}
+
+function openStore() {
+  const opts = { name: "andromeda-reports", consistency: "strong" };
+  const siteID = process.env.BLOBS_SITE_ID || process.env.SITE_ID;
+  if (process.env.BLOBS_TOKEN && siteID) {
+    opts.siteID = siteID;
+    opts.token = process.env.BLOBS_TOKEN;
+  }
+  return getStore(opts);
+}
 
 export const handler = async () => {
   try {
-    const store = getStore({ name: "andromeda-reports", consistency: "strong" });
+    const store = openStore();
     const data = await store.get("current", { type: "json" });
     return {
       statusCode: 200,
@@ -26,7 +42,11 @@ export const handler = async () => {
     return {
       statusCode: 500,
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ found: false, error: String((err && err.message) || err) }),
+      body: JSON.stringify({
+        found: false,
+        error: String((err && err.message) || err),
+        diagnostics: envDiagnostics(),
+      }),
     };
   }
 };
