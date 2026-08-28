@@ -2504,8 +2504,11 @@ document.addEventListener("DOMContentLoaded", function () {
     postSharedReport(normalized, label, opts.password || "", function (err, result) {
       if (err || !result || !result.ok) {
         var reason = err ? "network error" : ((result && result.data && result.data.error) || "unknown error");
+        var diag = result && result.data && result.data.diagnostics;
+        var diagText = diag ? " [diag: token=" + (diag.hasBlobsToken ? "set(" + diag.blobsTokenLength + " chars)" : "MISSING") +
+          ", siteId=" + (diag.hasSiteId ? "set(" + diag.siteIdLength + " chars, via " + diag.siteIdSource + ")" : "MISSING") + "]" : "";
         banner.className = "banner error";
-        banner.textContent = "Loaded " + normalized.length + " records locally, but couldn't publish for other viewers (" + reason + "). Only your browser sees this until it's retried.";
+        banner.textContent = "Loaded " + normalized.length + " records locally, but couldn't publish for other viewers (" + reason + diagText + "). Only your browser sees this until it's retried.";
         showToast("Loaded locally, but publishing to the shared dashboard failed");
         return;
       }

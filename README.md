@@ -35,6 +35,48 @@ What this changes in practice:
   client-side deterrent -- update it in **both** `index.html`
   (`UPLOAD_PASSWORD`) and `netlify/functions/save-report.js`
   (`UPLOAD_PASSWORD`) together if you want to change it.
+- `netlify.toml` now explicitly declares `[functions] directory =
+  "netlify/functions"`. This directory is Netlify's documented default and
+  shouldn't need declaring, but a deploy on this site built successfully
+  while silently not registering the functions at all -- most likely a
+  site-level Functions-directory setting (Site settings → Build & deploy →
+  Functions) left over from however this site was first created,
+  overriding the default. An explicit `netlify.toml` declaration takes
+  precedence over that.
+- **One-time manual setup required for Netlify Blobs on this site.**
+  Netlify is supposed to auto-inject the site ID and an access token that
+  Blobs needs into every Function -- but that auto-injection turns out to
+  be unreliable on some sites (a known, long-standing Netlify platform
+  issue: `MissingBlobsEnvironmentError` even with correct code and a
+  successful deploy -- see multiple unresolved reports on Netlify's own
+  support forum). To work around it, both functions now check for a
+  manually-configured Personal Access Token first, and only fall back to
+  auto-injection if one isn't set. **To finish enabling shared uploads:**
+  1. In Netlify, click your avatar (top right) → **User settings** →
+     **Applications** → **Personal access tokens** → **New access token**.
+     Give it any name, generate it, and copy the token (you won't be able
+     to see it again).
+  2. In this site: **Site settings** → **Environment variables** → **Add a
+     variable** → **Add a single variable**. Key: `BLOBS_TOKEN`. Value:
+     the token you just copied. Save.
+  3. Trigger a redeploy (**Deploys** → **Trigger deploy** → **Deploy
+     site**) so the new environment variable is picked up -- environment
+     variable changes don't apply retroactively to an already-built
+     deploy.
+  4. Try uploading a report again. If it still fails, the response now
+     includes the underlying error message from Netlify Blobs itself,
+     which is the next thing to share for debugging.
+
+  You do **not** need to manually add `SITE_ID` -- Netlify provides it to
+  every Function automatically, and it's a reserved variable name that
+  can't be set or overridden through the environment variables UI anyway.
+  If that automatic value ever turns out to be unreliable too (the same
+  way the Blobs token's auto-injection was), there's a manual override for
+  it: add a variable named `BLOBS_SITE_ID` (a different name, since
+  `SITE_ID` itself is reserved) with your site's actual Site ID as the
+  value -- found under **Site settings** → **General** → **Site details**
+  (labeled "Site ID", sometimes "Project ID"). Only add this if `SITE_ID`
+  turns out not to be enough on its own.
 - **This feature needs one deploy to take effect** (Functions are bundled
   with the site on `git push`, same as everything else -- Netlify runs
   `npm install` automatically because of the new `package.json`). After
