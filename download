@@ -2,3 +2,4 @@
 Thumbs.db
 .netlify/
 *.log
+node_modules/
